@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SIM-SARPRAS | SMP Sunan Ampel Poncokusumo</title>
+  
+  <!-- Tailwind CSS, FontAwesome & SweetAlert2 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  
+  <!-- QR Code Generator & SheetJS (.xlsx) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Firebase SDK V8 -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+  <style>
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+    #loading { display: none; position: fixed; inset: 0; background: rgba(255,255,255,0.85); z-index: 50; justify-content: center; align-items: center; flex-direction: column; }
+    .spinner { border: 4px solid #f3f3f3; border-top: 4px solid #0284c7; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    @media print {
+      body { background: white; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-gray-100 font-sans text-gray-800">
+
+  <div class="print:hidden">
+    <!-- Navbar -->
+    <nav class="bg-sky-800 text-white p-4 shadow-md sticky top-0 z-40">
+      <div class="max-w-6xl mx-auto flex justify-between items-center">
+        <div class="font-bold text-xl flex items-center gap-2">
+          <i class="fa-solid fa-boxes-stacked text-amber-300"></i> SIM-SARPRAS
+        </div>
+        <div class="flex gap-3 items-center" id="navMenu"></div>
+      </div>
+    </nav>
+
+    <!-- Loading Overlay -->
+    <div id="loading"><div class="spinner mb-2"></div><p class="font-medium text-sky-800" id="loadingText">Memproses...</p></div>
+
+    <main class="max-w-6xl mx-auto p-4 mt-4">
+
+      <!-- ================= 1. PORTAL WARGA SEKOLAH (PUBLIK) ================= -->
+      <div id="viewHome" class="view-section active">
+        <!-- Header Identitas -->
+        <div class="bg-white p-6 rounded-lg shadow-md border-b-4 border-sky-700 mb-6 flex flex-col md:flex-row items-center gap-6 max-w-5xl mx-auto">
+          <img id="displayLogo" src="https://via.placeholder.com/150?text=Logo" alt="Logo" class="w-20 h-20 object-contain">
+          <div class="text-center md:text-left">
+            <h2 class="text-xs font-bold text-sky-600 tracking-widest uppercase">SISTEM INFORMASI SARANA & PRASARANA</h2>
+            <h1 id="displayNamaSekolah" class="text-2xl md:text-3xl font-extrabold text-gray-800 uppercase">SMP SUNAN AMPEL PONCOKUSUMO</h1>
+            <p id="displayTagline" class="text-gray-500 text-sm">Layanan Pelaporan Kerusakan Fasilitas & Peminjaman Aset Sekolah</p>
+          </div>
+        </div>
+
+        <div class="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- Form E-Lapor Kerusakan -->
+          <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-rose-600">
+            <h3 class="font-bold text-lg text-gray-800 mb-2"><i class="fa-solid fa-triangle-exclamation text-rose-600"></i> E-Lapor Kerusakan Fasilitas</h3>
+            <p class="text-xs text-gray-500 mb-4">Laporkan fasilitas kelas/sekolah yang rusak agar segera ditangani Tim Sarpras.</p>
+            <form onsubmit="submitLaporanKerusakan(event)" class="space-y-3">
+              <div>
+                <label class="text-xs font-semibold">Nama Pelapor (Guru / Perwakilan Kelas)</label>
+                <input type="text" id="lapPelapor" required class="w-full p-2 border rounded text-sm bg-gray-50 outline-none focus:ring-2 focus:ring-sky-500" placeholder="Contoh: Budi (Ketua Kelas 8B)">
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-xs font-semibold">Lokasi / Ruangan</label>
+                  <select id="lapLokasi" required class="w-full p-2 border rounded text-sm bg-gray-50">
+                    <option value="">-- Pilih Lokasi --</option>
+                    <optgroup label="Ruang Kelas">
+                      <option>Kelas 7A</option><option>Kelas 7B</option><option>Kelas 7C</option><option>Kelas 7D</option><option>Kelas 7E</option><option>Kelas 7F</option>
+                      <option>Kelas 8A</option><option>Kelas 8B</option><option>Kelas 8C</option><option>Kelas 8D</option><option>Kelas 8E</option><option>Kelas 8F</option>
+                      <option>Kelas 9A</option><option>Kelas 9B</option><option>Kelas 9C</option><option>Kelas 9D</option><option>Kelas 9E</option>
+                    </optgroup>
+                    <optgroup label="Fasilitas Umum & Lab">
+                      <option>Lab Komputer / TIK</option>
+                      <option>Lab IPA</option>
+                      <option>Perpustakaan</option>
+                      <option>Ruang Guru / TU</option>
+                      <option>Musholla</option>
+                      <option>Toilet Siswa / Guru</option>
+                      <option>Lapangan / Halaman</option>
+                    </optgroup>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-xs font-semibold">Tingkat Urgensi</label>
+                  <select id="lapUrgensi" class="w-full p-2 border rounded text-sm bg-gray-50">
+                    <option value="Normal">Normal</option>
+                    <option value="Mendesak">Mendesak (Mengganggu KBM)</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="text-xs font-semibold">Deskripsi Kerusakan</label>
+                <textarea id="lapDeskripsi" rows="2" required class="w-full p-2 border rounded text-sm bg-gray-50 outline-none focus:ring-2 focus:ring-sky-500" placeholder="Jelaskan barang yang rusak dan kondisinya..."></textarea>
+              </div>
+              <div>
+                <label class="text-xs font-semibold">Foto Bukti (Opsional)</label>
+                <input type="file" id="lapFoto" accept="image/*" class="w-full p-1.5 border rounded text-xs bg-gray-50">
+              </div>
+              <button type="submit" class="w-full bg-rose-600 text-white font-bold py-2 rounded text-sm hover:bg-rose-700 shadow"><i class="fa-solid fa-paper-plane"></i> Kirim Laporan Kerusakan</button>
+            </form>
+          </div>
+
+          <!-- Monitoring Status Laporan & Ketersediaan Alat -->
+          <div class="space-y-6">
+            <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-amber-500">
+              <h3 class="font-bold text-lg text-gray-800 mb-2"><i class="fa-solid fa-screwdriver-wrench text-amber-500"></i> Pantau Status Perbaikan</h3>
+              <p class="text-xs text-gray-500 mb-3">Daftar laporan kerusakan terbaru dan progres penanganannya.</p>
+              <div class="max-h-48 overflow-y-auto border rounded p-2 bg-gray-50 text-xs space-y-2" id="listLaporanPublik">
+                <p class="text-center text-gray-400 py-4">Memuat data laporan...</p>
+              </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-sky-600">
+              <h3 class="font-bold text-lg text-gray-800 mb-2"><i class="fa-solid fa-magnifying-glass text-sky-600"></i> Cek Inventaris & Ketersediaan Alat</h3>
+              <input type="text" id="cariAsetPublik" oninput="renderKatalogAsetPublik()" class="w-full p-2 border rounded text-sm bg-gray-50 mb-2 outline-none focus:ring-2 focus:ring-sky-500" placeholder="Cari nama alat / barang (misal: Proyektor)...">
+              <div class="max-h-40 overflow-y-auto border rounded p-2 bg-gray-50 text-xs" id="listAsetPublik"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= 2. LOGIN PAGE ================= -->
+      <div id="viewLogin" class="view-section">
+        <div class="max-w-md mx-auto bg-white p-8 rounded-lg shadow-md border-t-4 border-sky-700 mt-10">
+          <h2 class="text-2xl font-bold text-center text-gray-700 mb-6">Login Admin Sarpras</h2>
+          <form onsubmit="handleLogin(event)">
+            <div class="mb-4">
+              <label class="block text-sm font-medium">Username</label>
+              <input type="text" id="loginUser" required class="w-full p-2 border rounded outline-none focus:ring-2 focus:ring-sky-600">
+            </div>
+            <div class="mb-6">
+              <label class="block text-sm font-medium">Password</label>
+              <input type="password" id="loginPass" required class="w-full p-2 border rounded outline-none focus:ring-2 focus:ring-sky-600">
+            </div>
+            <button type="submit" class="w-full bg-sky-700 text-white font-bold py-2 rounded hover:bg-sky-800">Masuk Dashboard</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- ================= 3. DASHBOARD WAKA SARPRAS ================= -->
+      <div id="viewDashboard" class="view-section">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-2">
+          <div>
+            <h2 class="text-2xl font-bold text-gray-800">Dashboard Manajemen Sarpras</h2>
+            <p class="text-xs text-gray-500">Inventaris KIB, Peminjaman Alat, Stock Opname QR & Tindak Lanjut Perbaikan</p>
+          </div>
+          <span id="userInfo" class="bg-sky-100 text-sky-900 px-3 py-1 rounded-full text-xs font-bold border border-sky-200"></span>
+        </div>
+
+        <!-- Tab Navigasi -->
+        <div class="flex flex-wrap gap-2 mb-6 border-b pb-2">
+          <button onclick="switchTab('tabLaporan', this)" class="tab-btn px-3 py-2 bg-sky-700 text-white rounded font-bold text-xs">1. Laporan Kerusakan</button>
+          <button onclick="switchTab('tabPinjam', this)" class="tab-btn px-3 py-2 bg-gray-200 text-gray-700 rounded font-bold text-xs">2. Peminjaman Alat</button>
+          <button onclick="switchTab('tabAset', this)" class="tab-btn px-3 py-2 bg-gray-200 text-gray-700 rounded font-bold text-xs">3. Master Aset & Mutasi</button>
+          <button onclick="switchTab('tabOpname', this)" class="tab-btn px-3 py-2 bg-gray-200 text-gray-700 rounded font-bold text-xs">4. Stock Opname (Audit QR)</button>
+          <button onclick="switchTab('tabCetak', this)" class="tab-btn px-3 py-2 bg-gray-200 text-gray-700 rounded font-bold text-xs">5. Cetak QR & KIB</button>
+          <button onclick="switchTab('tabSetting', this)" class="tab-btn px-3 py-2 bg-gray-200 text-gray-700 rounded font-bold text-xs">6. Sync & Pengaturan</button>
+        </div>
+
+        <!-- TAB 1: TINDAK LANJUT LAPORAN KERUSAKAN -->
+        <div id="tabLaporan" class="admin-tab">
+          <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-rose-600">
+            <div class="flex justify-between items-center mb-4">
+              <h3 class="font-bold text-gray-800"><i class="fa-solid fa-wrench text-rose-600"></i> Daftar Laporan Kerusakan Masuk</h3>
+              <button onclick="syncAllToSheets()" class="bg-emerald-600 text-white px-3 py-1.5 rounded text-xs font-bold hover:bg-emerald-700"><i class="fa-solid fa-cloud-arrow-up"></i> Backup ke Sheets</button>
+            </div>
+            <div class="overflow-x-auto text-xs">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-rose-50 text-rose-900 border-b">
+                    <th class="p-2">Tanggal & Pelapor</th>
+                    <th class="p-2">Lokasi & Urgensi</th>
+                    <th class="p-2">Deskripsi & Foto</th>
+                    <th class="p-2">Status</th>
+                    <th class="p-2 text-center">Tindak Lanjut</th>
+                  </tr>
+                </thead>
+                <tbody id="tabelLaporanAdmin"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: PEMINJAMAN ALAT -->
+        <div id="tabPinjam" class="admin-tab hidden">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-sky-600">
+              <h3 class="font-bold text-gray-800 mb-3"><i class="fa-solid fa-hand-holding text-sky-600"></i> Catat Peminjaman Alat</h3>
+              <form onsubmit="prosesPinjamAlat(event)" class="space-y-3">
+                <div>
+                  <label class="text-xs font-semibold">Nama Peminjam (Guru / Siswa)</label>
+                  <input type="text" id="pinjamPeminjam" required class="w-full p-2 border rounded text-sm bg-gray-50" placeholder="Contoh: Pak Ahmad / Ani 9A">
+                </div>
+                <div>
+                  <label class="text-xs font-semibold">Nomor WhatsApp Peminjam</label>
+                  <input type="text" id="pinjamNoWa" required class="w-full p-2 border rounded text-sm bg-gray-50" placeholder="Contoh: 081234567890">
+                </div>
+                <div>
+                  <label class="text-xs font-semibold">Kode Aset / Scan QR Barang</label>
+                  <input type="text" id="pinjamKodeAset" required class="w-full p-2 border rounded text-sm bg-gray-50" placeholder="Ketik / Scan Kode Aset">
+                </div>
+                <div>
+                  <label class="text-xs font-semibold">Batas Waktu Kembali</label>
+                  <input type="datetime-local" id="pinjamJatuhTempo" required class="w-full p-2 border rounded text-sm bg-gray-50">
+                </div>
+                <button type="submit" class="w-full bg-sky-700 text-white font-bold py-2 rounded text-sm hover:bg-sky-800">Simpan Peminjaman</button>
+              </form>
+            </div>
+
+            <div class="md:col-span-2 bg-white p-6 rounded-lg shadow-md border-t-4 border-emerald-600">
+              <h3 class="font-bold text-gray-800 mb-3"><i class="fa-solid fa-clock-rotate-left text-emerald-600"></i> Alat Sedang Dipinjam & Monitoring Keterlambatan</h3>
+              <div class="overflow-x-auto text-xs max-h-80">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-emerald-50 text-emerald-900 border-b">
+                      <th class="p-2">Peminjam</th>
+                      <th class="p-2">Alat Dipinjam</th>
+                      <th class="p-2">Batas Kembali</th>
+                      <th class="p-2 text-center">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tabelPinjamAktif"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: MASTER ASET, EXCEL & MUTASI PENGHAPUSAN -->
+        <div id="tabAset" class="admin-tab hidden space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-sky-600">
+              <h3 class="font-bold text-gray-800 mb-3"><i class="fa-solid fa-plus text-sky-600"></i> Tambah / Update Aset Satuan</h3>
+              <form onsubmit="simpanAsetSatuan(event)" class="space-y-3">
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="text-xs font-semibold">Kode Inventaris</label><input type="text" id="asetKode" required class="w-full p-2 border rounded text-sm bg-gray-50" placeholder="INV-TIK-01"></div>
+                  <div><label class="text-xs font-semibold">Tahun Perolehan</label><input type="number" id="asetTahun" value="2026" class="w-full p-2 border rounded text-sm bg-gray-50"></div>
+                </div>
+                <div><label class="text-xs font-semibold">Nama Barang</label><input type="text" id="asetNama" required class="w-full p-2 border rounded text-sm bg-gray-50" placeholder="Proyektor Epson EB-X500"></div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="text-xs font-semibold">Merk / Spesifikasi</label><input type="text" id="asetMerk" class="w-full p-2 border rounded text-sm bg-gray-50"></div>
+                  <div><label class="text-xs font-semibold">Sumber Dana</label><input type="text" id="asetDana" value="BOS" class="w-full p-2 border rounded text-sm bg-gray-50"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div><label class="text-xs font-semibold">Lokasi Ruangan</label><input type="text" id="asetRuangan" required class="w-full p-2 border rounded text-sm bg-gray-50" placeholder="Lab Komputer"></div>
+                  <div>
+                    <label class="text-xs font-semibold">Kondisi</label>
+                    <select id="asetKondisi" class="w-full p-2 border rounded text-sm bg-gray-50">
+                      <option value="Baik">Baik</option>
+                      <option value="Rusak Ringan">Rusak Ringan</option>
+                      <option value="Rusak Berat">Rusak Berat</option>
+                    </select>
+                  </div>
+                </div>
+                <button type="submit" class="w-full bg-sky-700 text-white py-2 rounded text-sm font-bold hover:bg-sky-800">Simpan Data Aset</button>
+              </form>
+            </div>
+
+            <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-emerald-600">
+              <h3 class="font-bold text-gray-800 mb-2"><i class="fa-solid fa-file-excel text-emerald-600"></i> Import Inventaris Massal (.xlsx)</h3>
+              <p class="text-xs text-gray-500 mb-4">Unggah file Excel berformat `.xlsx` untuk memasukkan ratusan data aset sekaligus.</p>
+              
+              <div class="mb-4 bg-emerald-50 p-3 rounded border border-emerald-200 flex justify-between items-center">
+                <div>
+                  <p class="text-xs font-bold text-emerald-800">Template Excel Inventaris</p>
+                  <p class="text-[11px] text-emerald-600">Unduh format kolom resmi (.xlsx)</p>
+                </div>
+                <button onclick="downloadTemplateSarpras()" class="bg-emerald-600 text-white px-3 py-1.5 rounded text-xs font-bold hover:bg-emerald-700"><i class="fa-solid fa-download"></i> Template</button>
+              </div>
+
+              <form onsubmit="prosesImportExcelSarpras(event)" class="space-y-4">
+                <div>
+                  <label class="text-xs font-semibold">Pilih File Excel (.xlsx)</label>
+                  <input type="file" id="fileExcelSarpras" accept=".xlsx, .xls" required class="w-full p-2 border rounded text-sm bg-gray-50 mt-1">
+                </div>
+                <button type="submit" class="w-full bg-emerald-600 text-white py-2 rounded text-sm font-bold hover:bg-emerald-700"><i class="fa-solid fa-upload"></i> Impor ke Database</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-slate-700">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-3 gap-2">
+              <h3 class="font-bold text-gray-800"><i class="fa-solid fa-list text-slate-700"></i> Daftar Inventaris & Penghapusan Aset (Berita Acara)</h3>
+              <input type="text" id="cariAsetAdmin" oninput="renderTabelAsetAdmin()" class="p-1.5 border rounded text-xs w-full md:w-64" placeholder="Filter kode, barang, atau ruangan...">
+            </div>
+            <div class="overflow-x-auto text-xs max-h-80">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-800 border-b">
+                    <th class="p-2">Kode</th>
+                    <th class="p-2">Nama Barang & Merk</th>
+                    <th class="p-2">Ruangan</th>
+                    <th class="p-2">Kondisi / Status</th>
+                    <th class="p-2 text-center">Aksi Mutasi</th>
+                  </tr>
+                </thead>
+                <tbody id="tabelAsetAdmin"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: STOCK OPNAME -->
+        <div id="tabOpname" class="admin-tab hidden">
+          <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-purple-700">
+            <h3 class="font-bold text-gray-800 mb-1"><i class="fa-solid fa-clipboard-check text-purple-700"></i> Stock Opname / Audit Fisik Aset Ruangan</h3>
+            <p class="text-xs text-gray-500 mb-4">Pilih ruangan yang akan diaudit, lalu pindai (scan) QR Code pada setiap barang di ruangan tersebut untuk memastikan keberadaan fisiknya.</p>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 bg-purple-50 p-4 rounded-lg border border-purple-200">
+              <div>
+                <label class="text-xs font-bold text-purple-900">1. Pilih Ruangan Audit</label>
+                <select id="opnameRuangan" onchange="mulaiSesiOpname()" class="w-full p-2 border rounded text-sm bg-white mt-1">
+                  <option value="">-- Pilih Ruangan --</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs font-bold text-purple-900">2. Scan / Ketik Kode QR Barang</label>
+                <form onsubmit="scanItemOpname(event)" class="flex gap-1 mt-1">
+                  <input type="text" id="opnameScanInput" class="w-full p-2 border rounded text-sm bg-white" placeholder="Arahkan scanner ke QR...">
+                  <button type="submit" class="bg-purple-700 text-white px-3 rounded text-xs font-bold">Cek</button>
+                </form>
+              </div>
+              <div class="flex flex-col justify-end">
+                <button onclick="simpanHasilOpname()" class="w-full bg-emerald-600 text-white py-2 rounded text-sm font-bold hover:bg-emerald-700 shadow"><i class="fa-solid fa-floppy-disk"></i> Simpan Berita Acara Opname</button>
+              </div>
+            </div>
+
+            <div id="opnameStatusBox" class="hidden">
+              <div class="grid grid-cols-3 gap-4 mb-4 text-center">
+                <div class="bg-gray-100 p-3 rounded border"><p class="text-xs text-gray-500">Total Aset Terdaftar</p><p id="opTotal" class="text-xl font-extrabold text-gray-800">0</p></div>
+                <div class="bg-emerald-50 p-3 rounded border border-emerald-200"><p class="text-xs text-emerald-700">Terverifikasi Ada (Scanned)</p><p id="opAda" class="text-xl font-extrabold text-emerald-700">0</p></div>
+                <div class="bg-rose-50 p-3 rounded border border-rose-200"><p class="text-xs text-rose-700">Belum Ditemukan / Hilang</p><p id="opHilang" class="text-xl font-extrabold text-rose-700">0</p></div>
+              </div>
+
+              <div class="overflow-x-auto text-xs max-h-72 border rounded">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-purple-100 text-purple-900 border-b">
+                      <th class="p-2">Kode Aset</th>
+                      <th class="p-2">Nama Barang</th>
+                      <th class="p-2">Kondisi Sistem</th>
+                      <th class="p-2 text-center">Status Audit Fisik</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tabelOpnameList"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: CETAK LABEL QR & LAPORAN KIB -->
+        <div id="tabCetak" class="admin-tab hidden">
+          <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-amber-500">
+            <h3 class="font-bold text-gray-800 mb-2"><i class="fa-solid fa-print text-amber-500"></i> Cetak Label QR Code & Laporan KIB Ruangan</h3>
+            <p class="text-xs text-gray-500 mb-4">Mencetak stiker label QR Code aset aktif maupun dokumen Kartu Inventaris Barang (KIB) resmi untuk akreditasi.</p>
+            
+            <div class="flex flex-wrap gap-3 items-center mb-4">
+              <select id="filterRuanganCetak" class="p-2 border rounded text-sm bg-white min-w-[200px]">
+                <option value="ALL">-- Semua Ruangan --</option>
+              </select>
+              <button onclick="cetakLabelQR()" class="bg-amber-600 text-white px-4 py-2 rounded text-xs font-bold hover:bg-amber-700"><i class="fa-solid fa-qrcode"></i> Cetak Stiker QR Code</button>
+              <button onclick="cetakLaporanKIB()" class="bg-sky-700 text-white px-4 py-2 rounded text-xs font-bold hover:bg-sky-800"><i class="fa-solid fa-file-lines"></i> Cetak Laporan KIB (A4)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 6: SYNC DUA ARAH & PENGATURAN -->
+        <div id="tabSetting" class="admin-tab hidden space-y-6">
+          <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-amber-500 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div>
+              <h4 class="font-bold text-gray-800 text-sm"><i class="fa-solid fa-arrows-rotate text-amber-600"></i> Sinkronisasi Dua Arah (Firebase & Google Sheets)</h4>
+              <p class="text-xs text-gray-500">Cadangkan seluruh data ke Google Sheets atau tarik pembaruan manual dari tab `DB_ASET`.</p>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="syncAllToSheets()" class="bg-emerald-600 text-white px-3 py-2 rounded text-xs font-bold hover:bg-emerald-700"><i class="fa-solid fa-cloud-arrow-up"></i> App ke Sheets</button>
+              <button onclick="syncSheetsToApp()" class="bg-amber-600 text-white px-3 py-2 rounded text-xs font-bold hover:bg-amber-700"><i class="fa-solid fa-cloud-arrow-down"></i> Tarik dari Sheets</button>
+            </div>
+          </div>
+
+          <div class="bg-white p-6 rounded-lg shadow-md border-t-4 border-sky-700">
+            <h3 class="font-bold text-gray-800 mb-3">Pengaturan Identitas Sekolah</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+              <div><label class="text-xs font-semibold">Nama Sekolah</label><input type="text" id="setNama" class="w-full p-2 border rounded text-sm"></div>
+              <div><label class="text-xs font-semibold">Tagline / Subjudul</label><input type="text" id="setTagline" class="w-full p-2 border rounded text-sm"></div>
+            </div>
+            <div class="mb-4">
+              <label class="text-xs font-semibold">URL Logo Sekolah</label>
+              <input type="text" id="setLogo" class="w-full p-2 border rounded text-sm" placeholder="https://...">
+            </div>
+            <button onclick="simpanIdentitas()" class="bg-sky-700 text-white px-4 py-2 rounded text-xs font-bold">Simpan Pengaturan</button>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- AREA PRINT (Stiker QR & KIB) -->
+  <div id="printArea" class="hidden print:block bg-white p-4"></div>
+
+  <script>
+    // ==========================================
+    // 1. CONFIG FIREBASE & API BACKEND GAS
+    // ==========================================
+    const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxYB3VftgMvCEcCpycPPk_RegPytMaeHPzcnPC4VpMyH29QEUOfLdxuEFojPcMdGCuMMA/exec";
+
+    const firebaseConfig = {
+      databaseURL: "https://sim-sarpras-b4121-default-rtdb.asia-southeast1.firebasedatabase.app/"
+    };
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // Helper Fetch ke GAS API (Pengganti google.script.run)
+    async function callGasApi(payload) {
+      const response = await fetch(GAS_API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      return await response.json();
+    }
+
+    let currentUser = JSON.parse(localStorage.getItem('simSarprasUser'));
+    let dataAset = {};
+    let dataPinjam = {};
+    let dataLaporan = {};
+    let dataOpname = {};
+    let scannedOpnameSet = new Set();
+
+    // ==========================================
+    // 2. NAVIGATION & UI
+    // ==========================================
+    function renderNav() {
+      const nav = document.getElementById('navMenu');
+      if (currentUser) {
+        nav.innerHTML = `
+          <button onclick="switchView('viewHome')" class="hover:text-amber-300 font-bold text-xs">Portal Publik</button>
+          <button onclick="switchView('viewDashboard')" class="hover:text-amber-300 font-bold text-xs">Dashboard</button>
+          <button onclick="logout()" class="bg-rose-600 px-3 py-1 rounded text-xs hover:bg-rose-700"><i class="fa-solid fa-power-off"></i></button>`;
+        document.getElementById('userInfo').innerText = `${currentUser.nama} (${currentUser.role})`;
+      } else {
+        nav.innerHTML = `
+          <button onclick="switchView('viewHome')" class="hover:text-amber-300 font-bold text-xs">Portal Sarpras</button>
+          <button onclick="switchView('viewLogin')" class="bg-white text-sky-800 px-3 py-1 rounded text-xs font-bold shadow">Login Admin</button>`;
+      }
+    }
+
+    function switchView(viewId) {
+      document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+      document.getElementById(viewId).classList.add('active');
+    }
+
+    function switchTab(tabId, btnEl) {
+      document.querySelectorAll('.admin-tab').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(el => {
+        el.classList.remove('bg-sky-700', 'text-white');
+        el.classList.add('bg-gray-200', 'text-gray-700');
+      });
+      document.getElementById(tabId).classList.remove('hidden');
+      btnEl.classList.remove('bg-gray-200', 'text-gray-700');
+      btnEl.classList.add('bg-sky-700', 'text-white');
+    }
+
+    function logout() {
+      localStorage.removeItem('simSarprasUser');
+      currentUser = null;
+      renderNav();
+      switchView('viewHome');
+    }
+
+    // ==========================================
+    // 3. REALTIME LISTENERS
+    // ==========================================
+    db.ref('settings/sekolah').on('value', snap => {
+      if (snap.val()) {
+        let s = snap.val();
+        document.getElementById('displayNamaSekolah').innerText = s.nama;
+        document.getElementById('displayTagline').innerText = s.tagline;
+        document.getElementById('displayLogo').src = s.logo;
+        document.getElementById('setNama').value = s.nama;
+        document.getElementById('setTagline').value = s.tagline;
+        document.getElementById('setLogo').value = s.logo;
+      }
+    });
+
+    db.ref('sarpras_aset').on('value', snap => {
+      dataAset = snap.val() || {};
+      renderKatalogAsetPublik();
+      renderTabelAsetAdmin();
+      populateDropdownRuangan();
+    });
+
+    db.ref('sarpras_pinjam').on('value', snap => {
+      dataPinjam = snap.val() || {};
+      renderTabelPinjamAktif();
+      renderKatalogAsetPublik();
+    });
+
+    db.ref('sarpras_laporan').on('value', snap => {
+      dataLaporan = snap.val() || {};
+      renderLaporanPublik();
+      renderTabelLaporanAdmin();
+    });
+
+    db.ref('sarpras_opname').on('value', snap => {
+      dataOpname = snap.val() || {};
+    });
+
+    // ==========================================
+    // 4. PORTAL PUBLIK: E-LAPOR & KATALOG ASET
+    // ==========================================
+    function submitLaporanKerusakan(e) {
+      e.preventDefault();
+      const file = document.getElementById('lapFoto').files[0];
+      showLoading("Mengirim laporan kerusakan...");
+
+      const saveToFirebase = (linkFoto) => {
+        let idLap = "LAP-" + new Date().getTime();
+        let tglStr = new Date().toLocaleDateString('id-ID') + " " + new Date().toLocaleTimeString('id-ID', {hour: '2-digit', minute:'2-digit'});
+        let obj = {
+          id: idLap,
+          tanggal: tglStr,
+          pelapor: document.getElementById('lapPelapor').value.trim(),
+          lokasi: document.getElementById('lapLokasi').value,
+          urgensi: document.getElementById('lapUrgensi').value,
+          deskripsi: document.getElementById('lapDeskripsi').value.trim(),
+          linkFoto: linkFoto || "",
+          status: "Menunggu",
+          catatan: ""
+        };
+
+        db.ref('sarpras_laporan/' + idLap).set(obj).then(() => {
+          hideLoading();
+          Swal.fire('Terkirim!', 'Laporan kerusakan berhasil dikirim ke Waka Sarpras.', 'success');
+          e.target.reset();
+        });
+      };
+
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = async function(evt) {
+          try {
+            const res = await callGasApi({
+              action: "uploadFoto",
+              base64Data: evt.target.result,
+              filename: "RUSAK_" + new Date().getTime() + "_" + file.name
+            });
+            saveToFirebase(res.url || "");
+          } catch (err) {
+            saveToFirebase("");
+          }
+        };
+        reader.readAsDataURL(file);
+      } else {
+        saveToFirebase("");
+      }
+    }
+
+    function renderLaporanPublik() {
+      const container = document.getElementById('listLaporanPublik');
+      let keys = Object.keys(dataLaporan).reverse();
+      if (keys.length === 0) {
+        container.innerHTML = '<p class="text-center text-gray-400 py-4">Belum ada laporan kerusakan.</p>';
+        return;
+      }
+      let html = '';
+      keys.slice(0, 10).forEach(k => {
+        let l = dataLaporan[k];
+        let badgeColor = l.status === 'Selesai' ? 'bg-emerald-100 text-emerald-800' : (l.status === 'Proses' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800');
+        html += `<div class="p-2 bg-white border rounded shadow-xs">
+          <div class="flex justify-between items-center mb-1">
+            <span class="font-bold text-gray-800">${l.lokasi}</span>
+            <span class="px-2 py-0.5 rounded font-bold text-[10px] ${badgeColor}">${l.status}</span>
+          </div>
+          <p class="text-gray-600">${l.deskripsi}</p>
+          <p class="text-[10px] text-gray-400 mt-1">Pelapor: ${l.pelapor} (${l.tanggal})</p>
+        </div>`;
+      });
+      container.innerHTML = html;
+    }
+
+    function renderKatalogAsetPublik() {
+      const q = document.getElementById('cariAsetPublik').value.toLowerCase();
+      const container = document.getElementById('listAsetPublik');
+      let html = '';
+      Object.values(dataAset).forEach(a => {
+        if (a.kondisi === 'Dihapuskan') return;
+
+        if (a.namaBarang.toLowerCase().includes(q) || a.ruangan.toLowerCase().includes(q)) {
+          let isDipinjam = Object.values(dataPinjam).some(p => p.kodeAset === a.kode && p.status === 'Dipinjam');
+          let statusBadge = isDipinjam 
+            ? '<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded font-bold">Sedang Dipinjam</span>'
+            : `<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded font-bold">${a.kondisi}</span>`;
+          html += `<div class="p-2 border-b flex justify-between items-center">
+            <div><span class="font-bold">${a.namaBarang}</span> <span class="text-gray-400">(${a.kode})</span><br><span class="text-[10px] text-gray-500">Lokasi: ${a.ruangan}</span></div>
+            ${statusBadge}
+          </div>`;
+        }
+      });
+      container.innerHTML = html || '<p class="text-center text-gray-400 py-3">Data inventaris tidak ditemukan.</p>';
+    }
+
+    // ==========================================
+    // 5. DASHBOARD ADMIN: TINDAK LANJUT & PINJAM
+    // ==========================================
+    function renderTabelLaporanAdmin() {
+      const tbody = document.getElementById('tabelLaporanAdmin');
+      let keys = Object.keys(dataLaporan).reverse();
+      let html = '';
+      keys.forEach(k => {
+        let l = dataLaporan[k];
+        let fotoBtn = l.linkFoto ? `<a href="${l.linkFoto}" target="_blank" class="text-sky-600 underline font-semibold"><i class="fa-solid fa-image"></i> Lihat Foto</a>` : '<span class="text-gray-400">Tanpa foto</span>';
+        let urgBadge = l.urgensi === 'Mendesak' ? '<span class="bg-rose-600 text-white px-1.5 py-0.5 rounded text-[10px]">MENDESAK</span>' : '<span class="bg-gray-200 text-gray-700 px-1.5 py-0.5 rounded text-[10px]">Normal</span>';
+        html += `<tr class="border-b hover:bg-gray-50">
+          <td class="p-2"><span class="font-bold">${l.pelapor}</span><br><span class="text-[10px] text-gray-500">${l.tanggal}</span></td>
+          <td class="p-2 font-bold">${l.lokasi}<br>${urgBadge}</td>
+          <td class="p-2">${l.deskripsi}<br>${fotoBtn}</td>
+          <td class="p-2 font-bold">${l.status}<br><span class="text-[10px] font-normal text-gray-500">${l.catatan || ''}</span></td>
+          <td class="p-2 text-center space-x-1">
+            <button onclick="updateStatusLaporan('${l.id}', 'Proses')" class="bg-amber-500 text-white px-2 py-1 rounded hover:bg-amber-600">Proses</button>
+            <button onclick="updateStatusLaporan('${l.id}', 'Selesai')" class="bg-emerald-600 text-white px-2 py-1 rounded hover:bg-emerald-700">Selesai</button>
+          </td>
+        </tr>`;
+      });
+      tbody.innerHTML = html || '<tr><td colspan="5" class="p-4 text-center text-gray-400">Belum ada laporan masuk.</td></tr>';
+    }
+
+    function updateStatusLaporan(idLap, statusBaru) {
+      Swal.fire({
+        title: `Ubah Status ke "${statusBaru}"`,
+        input: 'text',
+        inputLabel: 'Catatan Tindak Lanjut / Estimasi Biaya (Opsional)',
+        inputPlaceholder: 'Contoh: Sudah diganti kran baru oleh tukang',
+        showCancelButton: true,
+        confirmButtonText: 'Simpan'
+      }).then(res => {
+        if (res.isConfirmed) {
+          db.ref('sarpras_laporan/' + idLap).update({
+            status: statusBaru,
+            catatan: res.value || "-"
+          }).then(() => Swal.fire('Tersimpan', 'Status laporan diperbarui.', 'success'));
+        }
+      });
+    }
+
+    function prosesPinjamAlat(e) {
+      e.preventDefault();
+      let peminjam = document.getElementById('pinjamPeminjam').value.trim();
+      let noWa = document.getElementById('pinjamNoWa').value.trim().replace(/^0/, '62').replace(/[^0-9]/g, '');
+      let kodeAset = document.getElementById('pinjamKodeAset').value.trim();
+      let jatuhTempo = document.getElementById('pinjamJatuhTempo').value;
+      let aset = dataAset[kodeAset];
+
+      if (!aset || aset.kondisi === 'Dihapuskan') return Swal.fire('Tidak Ditemukan', 'Kode aset tidak aktif atau tidak terdaftar!', 'error');
+      let sedangDipinjam = Object.values(dataPinjam).some(p => p.kodeAset === kodeAset && p.status === 'Dipinjam');
+      if (sedangDipinjam) return Swal.fire('Sedang Dipinjam', 'Alat ini tercatat masih dipinjam orang lain.', 'warning');
+
+      let idP = "PJM-" + new Date().getTime();
+      let tglStr = new Date().toLocaleDateString('id-ID') + " " + new Date().toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit'});
+      let obj = {
+        id: idP,
+        tglPinjam: tglStr,
+        jatuhTempo: jatuhTempo,
+        peminjam: peminjam,
+        noWa: noWa,
+        kodeAset: kodeAset,
+        namaBarang: aset.namaBarang,
+        tglKembali: "",
+        kondisiAkhir: "",
+        status: "Dipinjam"
+      };
+
+      db.ref('sarpras_pinjam/' + idP).set(obj).then(() => {
+        Swal.fire('Berhasil', `${aset.namaBarang} dicatat dipinjam oleh ${peminjam}.`, 'success');
+        e.target.reset();
+      });
+    }
+
+    function renderTabelPinjamAktif() {
+      const tbody = document.getElementById('tabelPinjamAktif');
+      let html = '';
+      const now = new Date().getTime();
+
+      Object.values(dataPinjam).forEach(p => {
+        if (p.status === 'Dipinjam') {
+          let dueTime = p.jatuhTempo ? new Date(p.jatuhTempo).getTime() : 0;
+          let isOverdue = dueTime > 0 && now > dueTime;
+          let dueFormatted = p.jatuhTempo ? p.jatuhTempo.replace('T', ' ') : '-';
+
+          let rowClass = isOverdue ? 'bg-rose-50 border-b border-rose-200' : 'border-b';
+          let badgeOverdue = isOverdue 
+            ? `<span class="bg-rose-600 text-white px-1.5 py-0.5 rounded text-[10px] font-bold animate-pulse">TERLAMBAT!</span>` 
+            : `<span class="text-gray-500">${dueFormatted}</span>`;
+
+          let pesanWa = encodeURIComponent(`Assalamu'alaikum ${p.peminjam}, mengingatkan untuk pengembalian aset sekolah *${p.namaBarang}* (${p.kodeAset}) ke ruang Sarpras SMP Sunan Ampel karena telah melewati batas waktu (${dueFormatted}). Terima kasih.`);
+          let btnWa = p.noWa ? `<a href="https://wa.me/${p.noWa}?text=${pesanWa}" target="_blank" class="bg-green-600 text-white px-2 py-1 rounded hover:bg-green-700 inline-block" title="Kirim Pengingat WA"><i class="fa-brands fa-whatsapp"></i></a>` : '';
+
+          html += `<tr class="${rowClass}">
+            <td class="p-2"><span class="font-bold">${p.peminjam}</span><br><span class="text-[10px] text-gray-400">Pinjam: ${p.tglPinjam}</span></td>
+            <td class="p-2">${p.namaBarang} <span class="text-gray-400">(${p.kodeAset})</span></td>
+            <td class="p-2">${badgeOverdue}<br><span class="text-[10px] text-gray-500">${dueFormatted}</span></td>
+            <td class="p-2 text-center space-x-1">
+              ${btnWa}
+              <button onclick="prosesKembaliAlat('${p.id}', '${p.kodeAset}')" class="bg-sky-700 text-white px-2 py-1 rounded hover:bg-sky-800">Kembalikan</button>
+            </td>
+          </tr>`;
+        }
+      });
+      tbody.innerHTML = html || '<tr><td colspan="4" class="p-4 text-center text-gray-400">Tidak ada alat yang sedang dipinjam.</td></tr>';
+    }
+
+    function prosesKembaliAlat(idPinjam, kodeAset) {
+      Swal.fire({
+        title: 'Pengembalian Alat',
+        input: 'select',
+        inputOptions: { 'Baik': 'Baik (Normal)', 'Rusak Ringan': 'Rusak Ringan', 'Rusak Berat': 'Rusak Berat' },
+        inputLabel: 'Cek Kondisi Akhir Alat Saat Dikembalikan',
+        showCancelButton: true,
+        confirmButtonText: 'Konfirmasi Kembali'
+      }).then(res => {
+        if (res.isConfirmed) {
+          let tglKembali = new Date().toLocaleDateString('id-ID') + " " + new Date().toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit'});
+          let updates = {};
+          updates['sarpras_pinjam/' + idPinjam + '/status'] = 'Dikembalikan';
+          updates['sarpras_pinjam/' + idPinjam + '/tglKembali'] = tglKembali;
+          updates['sarpras_pinjam/' + idPinjam + '/kondisiAkhir'] = res.value;
+          updates['sarpras_aset/' + kodeAset + '/kondisi'] = res.value;
+
+          db.ref().update(updates).then(() => {
+            Swal.fire('Selesai', 'Alat telah dikembalikan dan kondisi aset diperbarui.', 'success');
+          });
+        }
+      });
+    }
+
+    // ==========================================
+    // 6. MASTER ASET, MUTASI PENGHAPUSAN & STOCK OPNAME
+    // ==========================================
+    function simpanAsetSatuan(e) {
+      e.preventDefault();
+      let kode = document.getElementById('asetKode').value.trim();
+      let obj = {
+        kode: kode,
+        namaBarang: document.getElementById('asetNama').value.toUpperCase(),
+        merk: document.getElementById('asetMerk').value.toUpperCase() || "-",
+        tahun: document.getElementById('asetTahun').value || "-",
+        sumberDana: document.getElementById('asetDana').value.toUpperCase() || "-",
+        ruangan: document.getElementById('asetRuangan').value.toUpperCase(),
+        kondisi: document.getElementById('asetKondisi').value,
+        noBaHapus: "",
+        ketHapus: ""
+      };
+
+      db.ref('sarpras_aset/' + kode).set(obj).then(() => {
+        Swal.fire('Tersimpan', 'Data aset berhasil disimpan ke database.', 'success');
+        e.target.reset();
+      });
+    }
+
+    function renderTabelAsetAdmin() {
+      const q = document.getElementById('cariAsetAdmin').value.toLowerCase();
+      const tbody = document.getElementById('tabelAsetAdmin');
+      let html = '';
+
+      Object.values(dataAset).forEach(a => {
+        if (a.kode.toLowerCase().includes(q) || a.namaBarang.toLowerCase().includes(q) || a.ruangan.toLowerCase().includes(q)) {
+          let isDeleted = a.kondisi === 'Dihapuskan';
+          let condBadge = isDeleted 
+            ? `<span class="bg-slate-700 text-white px-2 py-0.5 rounded font-bold">Dihapuskan</span><br><span class="text-[10px] text-gray-500">BA: ${a.noBaHapus} (${a.ketHapus})</span>`
+            : `<span class="bg-sky-100 text-sky-900 px-2 py-0.5 rounded font-bold">${a.kondisi}</span>`;
+
+          let btnAksi = isDeleted 
+            ? `<span class="text-gray-400 italic">Arsip Mutasi</span>`
+            : `<button onclick="prosesHapusAsetBA('${a.kode}', '${a.namaBarang}')" class="bg-rose-600 text-white px-2 py-1 rounded hover:bg-rose-700" title="Mutasi / Hapus dengan Berita Acara"><i class="fa-solid fa-file-circle-xmark"></i> Mutasi/Hapus</button>`;
+
+          html += `<tr class="border-b ${isDeleted ? 'bg-gray-100 opacity-75' : ''}">
+            <td class="p-2 font-bold">${a.kode}</td>
+            <td class="p-2">${a.namaBarang} <span class="text-gray-400">(${a.merk})</span></td>
+            <td class="p-2">${a.ruangan}</td>
+            <td class="p-2">${condBadge}</td>
+            <td class="p-2 text-center">${btnAksi}</td>
+          </tr>`;
+        }
+      });
+      tbody.innerHTML = html || '<tr><td colspan="5" class="p-4 text-center text-gray-400">Belum ada data aset.</td></tr>';
+    }
+
+    async function prosesHapusAsetBA(kode, namaBarang) {
+      const { value: formValues } = await Swal.fire({
+        title: `Berita Acara Penghapusan Aset`,
+        html: `
+          <p class="text-xs text-gray-600 mb-3">Aset <b>${namaBarang} (${kode})</b> akan dinonaktifkan dari KIB aktif namun tetap tersimpan sebagai arsip audit BOS/Yayasan.</p>
+          <input id="swal-ba" class="swal2-input text-sm" placeholder="Nomor Berita Acara (misal: BA/01/SARPRAS/2026)">
+          <select id="swal-ket" class="swal2-input text-sm">
+            <option value="Rusak Berat / Dimusnahkan">Rusak Berat / Dimusnahkan</option>
+            <option value="Dihibahkan">Dihibahkan</option>
+            <option value="Dilelang">Dilelang</option>
+          </select>`,
+        focusConfirm: false,
+        showCancelButton: true,
+        confirmButtonText: 'Tetapkan Penghapusan',
+        preConfirm: () => {
+          const ba = document.getElementById('swal-ba').value.trim();
+          const ket = document.getElementById('swal-ket').value;
+          if (!ba) Swal.showValidationMessage('Nomor Berita Acara wajib diisi!');
+          return { ba, ket };
+        }
+      });
+
+      if (formValues) {
+        db.ref('sarpras_aset/' + kode).update({
+          kondisi: 'Dihapuskan',
+          noBaHapus: formValues.ba,
+          ketHapus: formValues.ket
+        }).then(() => {
+          Swal.fire('Tercatat', 'Aset resmi dimutasi/dihapuskan sesuai Berita Acara.', 'success');
+        });
+      }
+    }
+
+    function mulaiSesiOpname() {
+      const ruang = document.getElementById('opnameRuangan').value;
+      const box = document.getElementById('opnameStatusBox');
+      if (!ruang) { box.classList.add('hidden'); return; }
+
+      scannedOpnameSet.clear();
+      box.classList.remove('hidden');
+      renderTabelOpname();
+      document.getElementById('opnameScanInput').focus();
+    }
+
+    function scanItemOpname(e) {
+      e.preventDefault();
+      const ruang = document.getElementById('opnameRuangan').value;
+      const input = document.getElementById('opnameScanInput');
+      const kode = input.value.trim();
+      if (!ruang || !kode) return;
+
+      let aset = dataAset[kode];
+      if (!aset || aset.kondisi === 'Dihapuskan') {
+        Swal.fire({ icon: 'error', title: 'Kode Tidak Dikenal', text: `Kode ${kode} tidak ada di database aktif.`, timer: 1500, showConfirmButton: false });
+      } else if (aset.ruangan !== ruang) {
+        Swal.fire({ icon: 'warning', title: 'Salah Ruangan!', text: `Barang ini (${aset.namaBarang}) tercatat milik ruangan ${aset.ruangan}, bukan ${ruang}!` });
+      } else {
+        scannedOpnameSet.add(kode);
+        renderTabelOpname();
+      }
+      input.value = '';
+      input.focus();
+    }
+
+    function renderTabelOpname() {
+      const ruang = document.getElementById('opnameRuangan').value;
+      let listRuang = Object.values(dataAset).filter(a => a.ruangan === ruang && a.kondisi !== 'Dihapuskan');
+      
+      let total = listRuang.length;
+      let ada = 0;
+      let html = '';
+
+      listRuang.forEach(a => {
+        let isScanned = scannedOpnameSet.has(a.kode);
+        if (isScanned) ada++;
+        let statusBadge = isScanned 
+          ? '<span class="bg-emerald-600 text-white px-2 py-0.5 rounded font-bold"><i class="fa-solid fa-check"></i> Terverifikasi Ada</span>'
+          : '<span class="bg-rose-100 text-rose-800 px-2 py-0.5 rounded font-bold">Belum Ter-scan</span>';
+
+        html += `<tr class="border-b ${isScanned ? 'bg-emerald-50/50' : ''}">
+          <td class="p-2 font-bold">${a.kode}</td>
+          <td class="p-2">${a.namaBarang}</td>
+          <td class="p-2">${a.kondisi}</td>
+          <td class="p-2 text-center">${statusBadge}</td>
+        </tr>`;
+      });
+
+      document.getElementById('opTotal').innerText = total;
+      document.getElementById('opAda').innerText = ada;
+      document.getElementById('opHilang').innerText = total - ada;
+      document.getElementById('tabelOpnameList').innerHTML = html || '<tr><td colspan="4" class="p-4 text-center text-gray-400">Tidak ada aset aktif di ruangan ini.</td></tr>';
+    }
+
+    function simpanHasilOpname() {
+      const ruang = document.getElementById('opnameRuangan').value;
+      if (!ruang) return Swal.fire('Perhatian', 'Pilih ruangan terlebih dahulu.', 'warning');
+
+      let listRuang = Object.values(dataAset).filter(a => a.ruangan === ruang && a.kondisi !== 'Dihapuskan');
+      let belumScan = listRuang.filter(a => !scannedOpnameSet.has(a.kode)).map(a => `${a.kode} (${a.namaBarang})`);
+      
+      let idOp = "OPN-" + new Date().getTime();
+      let tglStr = new Date().toLocaleDateString('id-ID');
+      let obj = {
+        id: idOp,
+        tanggal: tglStr,
+        ruangan: ruang,
+        petugas: currentUser ? currentUser.nama : "Admin",
+        totalSeharusnya: listRuang.length,
+        totalAda: scannedOpnameSet.size,
+        daftarHilang: belumScan.length > 0 ? belumScan.join(", ") : "Nihil (Lengkap 100%)"
+      };
+
+      db.ref('sarpras_opname/' + idOp).set(obj).then(() => {
+        Swal.fire('Berita Acara Tersimpan!', `Hasil Stock Opname ruang ${ruang} berhasil disimpan. Jangan lupa klik Backup ke Sheets.`, 'success');
+      });
+    }
+
+    // ==========================================
+    // 7. EXCEL IMPORT, DROPDOWN & CETAK QR / KIB
+    // ==========================================
+    function downloadTemplateSarpras() {
+      let wb = XLSX.utils.book_new();
+      let ws_data = [
+        ["KODE_ASET", "NAMA_BARANG", "MERK_SPESIFIKASI", "TAHUN", "SUMBER_DANA", "RUANGAN", "KONDISI"],
+        ["INV-TIK-001", "KOMPUTER PC ALL IN ONE", "LENOVO IDEACENTRE", "2025", "BOS", "LAB KOMPUTER", "Baik"],
+        ["INV-KLS-7A-01", "MEJA SISWA KAYU JATI", "LOKAL", "2024", "YAYASAN", "KELAS 7A", "Baik"]
+      ];
+      let ws = XLSX.utils.aoa_to_sheet(ws_data);
+      XLSX.utils.book_append_sheet(wb, ws, "Master_Aset");
+      XLSX.writeFile(wb, "Template_Master_Aset_SIM_SARPRAS.xlsx");
+    }
+
+    function prosesImportExcelSarpras(e) {
+      e.preventDefault();
+      const file = document.getElementById('fileExcelSarpras').files[0];
+      if (!file) return;
+
+      showLoading("Mengimpor data aset dari Excel...");
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          const workbook = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+          const rows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { header: 1 });
+          if (rows.length <= 1) { hideLoading(); return Swal.fire('Kosong', 'File Excel kosong.', 'warning'); }
+
+          let updates = {};
+          let count = 0;
+          for (let i = 1; i < rows.length; i++) {
+            let r = rows[i];
+            if (r[0] && r[1]) {
+              let kode = r[0].toString().trim();
+              updates['sarpras_aset/' + kode] = {
+                kode: kode,
+                namaBarang: r[1].toString().toUpperCase(),
+                merk: r[2] ? r[2].toString().toUpperCase() : "-",
+                tahun: r[3] ? r[3].toString() : "-",
+                sumberDana: r[4] ? r[4].toString().toUpperCase() : "-",
+                ruangan: r[5] ? r[5].toString().toUpperCase() : "UMUM",
+                kondisi: r[6] ? r[6].toString() : "Baik",
+                noBaHapus: "",
+                ketHapus: ""
+              };
+              count++;
+            }
+          }
+          db.ref().update(updates).then(() => {
+            hideLoading();
+            Swal.fire('Berhasil!', `${count} data aset berhasil diimpor.`, 'success');
+            e.target.reset();
+          });
+        } catch (err) {
+          hideLoading();
+          Swal.fire('Error', 'Format file tidak valid.', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function populateDropdownRuangan() {
+      const selCetak = document.getElementById('filterRuanganCetak');
+      const selOpname = document.getElementById('opnameRuangan');
+      let ruangSet = new Set();
+      Object.values(dataAset).forEach(a => { if (a.kondisi !== 'Dihapuskan') ruangSet.add(a.ruangan); });
+
+      let htmlCetak = '<option value="ALL">-- Semua Ruangan --</option>';
+      let htmlOpname = '<option value="">-- Pilih Ruangan --</option>';
+      ruangSet.forEach(r => {
+        htmlCetak += `<option value="${r}">${r}</option>`;
+        htmlOpname += `<option value="${r}">${r}</option>`;
+      });
+      selCetak.innerHTML = htmlCetak;
+      selOpname.innerHTML = htmlOpname;
+    }
+
+    function cetakLabelQR() {
+      const ruang = document.getElementById('filterRuanganCetak').value;
+      let list = Object.values(dataAset).filter(a => a.kondisi !== 'Dihapuskan' && (ruang === 'ALL' || a.ruangan === ruang));
+      if (list.length === 0) return Swal.fire('Kosong', 'Tidak ada aset aktif untuk dicetak.', 'info');
+
+      const printArea = document.getElementById('printArea');
+      let html = `<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">`;
+      list.forEach((a, idx) => {
+        html += `
+          <div style="border: 1.5px solid #0369a1; border-radius: 6px; padding: 8px; display: flex; align-items: center; gap: 10px; font-family: sans-serif; page-break-inside: avoid;">
+            <div id="qr-${idx}"></div>
+            <div style="font-size: 10px; line-height: 1.3;">
+              <div style="font-weight: bold; color: #0369a1;">INVENTARIS SMP SUNAN AMPEL</div>
+              <div style="font-weight: bold; font-size: 11px; margin-top: 2px;">${a.kode}</div>
+              <div>${a.namaBarang}</div>
+              <div style="color: #555;">Ruang: ${a.ruangan} (${a.tahun})</div>
+            </div>
+          </div>`;
+      });
+      html += `</div>`;
+      printArea.innerHTML = html;
+
+      list.forEach((a, idx) => {
+        new QRCode(document.getElementById(`qr-${idx}`), { text: a.kode, width: 64, height: 64 });
+      });
+
+      setTimeout(() => window.print(), 500);
+    }
+
+    function cetakLaporanKIB() {
+      const ruang = document.getElementById('filterRuanganCetak').value;
+      let list = Object.values(dataAset).filter(a => a.kondisi !== 'Dihapuskan' && (ruang === 'ALL' || a.ruangan === ruang));
+      if (list.length === 0) return Swal.fire('Kosong', 'Tidak ada aset aktif untuk dicetak.', 'info');
+
+      const printArea = document.getElementById('printArea');
+      let rowsHtml = list.map((a, i) => `
+        <tr>
+          <td style="border:1px solid #000; padding:5px; text-align:center;">${i+1}</td>
+          <td style="border:1px solid #000; padding:5px;">${a.kode}</td>
+          <td style="border:1px solid #000; padding:5px;">${a.namaBarang}</td>
+          <td style="border:1px solid #000; padding:5px;">${a.merk}</td>
+          <td style="border:1px solid #000; padding:5px; text-align:center;">${a.tahun}</td>
+          <td style="border:1px solid #000; padding:5px;">${a.ruangan}</td>
+          <td style="border:1px solid #000; padding:5px; text-align:center;">${a.kondisi}</td>
+        </tr>`).join('');
+
+      printArea.innerHTML = `
+        <div style="font-family: sans-serif; padding: 10px;">
+          <h2 style="text-align:center; margin:0; font-size:16px;">KARTU INVENTARIS BARANG (KIB)</h2>
+          <h3 style="text-align:center; margin:2px 0 15px 0; font-size:14px;">SMP SUNAN AMPEL PONCOKUSUMO - LOKASI: ${ruang}</h3>
+          <table style="width:100%; border-collapse:collapse; font-size:11px;">
+            <thead>
+              <tr style="background:#e0f2fe;">
+                <th style="border:1px solid #000; padding:6px;">No</th>
+                <th style="border:1px solid #000; padding:6px;">Kode Aset</th>
+                <th style="border:1px solid #000; padding:6px;">Nama Barang</th>
+                <th style="border:1px solid #000; padding:6px;">Merk/Spesifikasi</th>
+                <th style="border:1px solid #000; padding:6px;">Tahun</th>
+                <th style="border:1px solid #000; padding:6px;">Ruangan</th>
+                <th style="border:1px solid #000; padding:6px;">Kondisi</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>`;
+      window.print();
+    }
+
+    // ==========================================
+    // 8. AUTH & SYNC SHEETS (VIA FETCH API)
+    // ==========================================
+    async function handleLogin(e) {
+      e.preventDefault();
+      showLoading("Memverifikasi akun...");
+      try {
+        const res = await callGasApi({
+          action: "login",
+          username: document.getElementById('loginUser').value,
+          password: document.getElementById('loginPass').value
+        });
+        hideLoading();
+        if (res.success) {
+          currentUser = { nama: res.nama, role: res.role };
+          localStorage.setItem('simSarprasUser', JSON.stringify(currentUser));
+          renderNav();
+          switchView('viewDashboard');
+          Swal.fire({ icon: 'success', title: 'Login Berhasil', timer: 1200, showConfirmButton: false });
+        } else {
+          Swal.fire('Gagal', res.message, 'error');
+        }
+      } catch (err) {
+        hideLoading();
+        Swal.fire('Koneksi Gagal', 'Pastikan URL API GAS sudah benar.', 'error');
+      }
+    }
+
+    function simpanIdentitas() {
+      db.ref('settings/sekolah').set({
+        nama: document.getElementById('setNama').value,
+        tagline: document.getElementById('setTagline').value,
+        logo: document.getElementById('setLogo').value
+      }).then(() => Swal.fire('Tersimpan', 'Identitas sekolah diperbarui.', 'success'));
+    }
+
+    async function syncAllToSheets() {
+      showLoading("Mencadangkan seluruh data ke Google Sheets...");
+      try {
+        const res = await callGasApi({
+          action: "syncAll",
+          aset: Object.values(dataAset),
+          pinjam: Object.values(dataPinjam),
+          laporan: Object.values(dataLaporan),
+          opname: Object.values(dataOpname)
+        });
+        hideLoading();
+        if (res.success) {
+          Swal.fire('Backup Selesai!', res.message, 'success');
+        } else {
+          Swal.fire('Gagal', res.message, 'error');
+        }
+      } catch (err) {
+        hideLoading();
+        Swal.fire('Error', 'Gagal terhubung ke Google Sheets.', 'error');
+      }
+    }
+
+    function syncSheetsToApp() {
+      Swal.fire({
+        title: 'Tarik Data dari Spreadsheet?',
+        text: 'Data di tab DB_ASET Spreadsheet akan menimpa daftar aset di aplikasi.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Ya, Tarik Data'
+      }).then(async res => {
+        if (res.isConfirmed) {
+          showLoading("Menarik data dari DB_ASET...");
+          try {
+            const apiRes = await callGasApi({ action: "getAset" });
+            if (apiRes.success) {
+              await db.ref('sarpras_aset').set(apiRes.data);
+              hideLoading();
+              Swal.fire('Berhasil!', 'Data aset berhasil disinkronkan dari Spreadsheet ke Aplikasi.', 'success');
+            } else {
+              hideLoading();
+              Swal.fire('Gagal', apiRes.message, 'error');
+            }
+          } catch (err) {
+            hideLoading();
+            Swal.fire('Error', 'Gagal mengambil data dari Spreadsheet.', 'error');
+          }
+        }
+      });
+    }
+
+    function showLoading(t) { document.getElementById('loadingText').innerText = t; document.getElementById('loading').style.display = 'flex'; }
+    function hideLoading() { document.getElementById('loading').style.display = 'none'; }
+
+    window.onload = () => {
+      renderNav();
+      if (currentUser) switchView('viewDashboard');
+    };
+  </script>
+</body>
+</html>
